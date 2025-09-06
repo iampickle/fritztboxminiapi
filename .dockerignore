@@ -1,0 +1,10 @@
+# Ignore test files and documentation
+test_*.py
+*.md
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.pytest_cache/
+.coverage
+.git/
