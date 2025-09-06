@@ -98,17 +98,6 @@ app = FastAPI(
 current_sid = None
 sid_expires = None
 
-class Device(BaseModel):
-    ain: str
-    name: str
-    manufacturer: str
-    product: str
-    functions: List[str]
-    switch_state: Optional[str] = None
-    power_consumption_w: Optional[float] = None
-    temperature_celsius: Optional[float] = None
-    heating_target_temp: Optional[float] = None
-
 class DeviceToggleRequest(BaseModel):
     ain: str
     state: Optional[str] = None  # "on", "off", or None for toggle
@@ -337,22 +326,22 @@ def normalize_ain(ain: str) -> str:
         return f"{ain_clean[:5]} {ain_clean[5:]}"
     return ain_clean
 
-def find_device_by_ain(devices: List[Device], search_ain: str) -> Optional[Device]:
+def find_device_by_ain(devices: List[dict], search_ain: str) -> Optional[dict]:
     """Find device by AIN, supporting both formats (with and without spaces)"""
     # First try exact match
     for device in devices:
-        if device.ain == search_ain:
+        if device["ain"] == search_ain:
             return device
     
     # Try normalized match
     normalized_search = normalize_ain(search_ain)
     for device in devices:
-        if device.ain == normalized_search:
+        if device["ain"] == normalized_search:
             return device
         
     # Try with spaces removed from device AIN
     for device in devices:
-        if device.ain.replace(" ", "") == search_ain.replace(" ", ""):
+        if device["ain"].replace(" ", "") == search_ain.replace(" ", ""):
             return device
     
     return None
@@ -380,8 +369,8 @@ async def list_devices():
 async def list_switch_devices():
     """Get list of devices that support switching"""
     devices = fritz_api.get_devices()
-    switch_devices = [device for device in devices if "Switch" in device.functions]
-    return switch_devices
+    # For now, assume all devices are switches since Fritz!Box API returns switch devices
+    return devices
 
 @app.post("/devices/{ain}/toggle")
 @app.get("/devices/{ain}/toggle")
@@ -393,10 +382,8 @@ async def toggle_device(ain: str):
     if not device:
         raise HTTPException(status_code=404, detail=f"Device with AIN '{ain}' not found")
     
-    if "Switch" not in device.functions:
-        raise HTTPException(status_code=400, detail=f"Device '{device.name}' does not support switching")
-    
-    result = fritz_api.toggle_device(device.ain)
+    # Use the device's AIN for toggle operation
+    result = fritz_api.toggle_device(device["ain"])
     return result
 
 @app.post("/devices/{ain}/switch")
@@ -409,10 +396,7 @@ async def switch_device(ain: str, state: str = Query(..., description="Target st
     if not device:
         raise HTTPException(status_code=404, detail=f"Device with AIN '{ain}' not found")
     
-    if "Switch" not in device.functions:
-        raise HTTPException(status_code=400, detail=f"Device '{device.name}' does not support switching")
-    
-    result = fritz_api.toggle_device(device.ain, target_state=state)
+    result = fritz_api.toggle_device(device["ain"], target_state=state)
     return result
 
 @app.get("/devices/{ain}")
